@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FootCard Ultra 2026: Global Pro</title>
+    <style>
+        :root { --bg: #0b0e14; --panel: #1c212d; --accent: #3791d5; --gold: #ffd700; --dia: #00f2fe; --leg: #ff00ff; }
+        body { background: var(--bg); color: white; font-family: sans-serif; margin: 0; padding: 0; user-select: none; padding-bottom: 80px; overflow-x: hidden; }
+        .header { display: flex; justify-content: space-around; background: var(--panel); padding: 15px; border-bottom: 1px solid #333; position: sticky; top: 0; z-index: 10; font-size: 11px; }
+        .pitch { background: #1a3a1a; border: 2px solid #3a6b3a; border-radius: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 10px; margin: 10px; height: 350px; }
+        .slot { background: rgba(0,0,0,0.4); border: 1px dashed #555; border-radius: 5px; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; overflow: hidden; font-size: 10px; color: #888; text-align: center; }
+        .slot.gk-slot { grid-column: span 3; height: 55px; border-color: var(--accent); color: var(--accent); font-weight: bold; }
+        .team-info { display: grid; grid-template-columns: 1fr 1fr 1fr; background: var(--panel); margin: 0 10px; padding: 10px; border-radius: 10px; text-align: center; font-size: 11px; border: 1px solid #333; }
+        .info-box b { display: block; color: var(--dia); font-size: 16px; }
+        #drop-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.96); z-index: 1000; display: none; align-items: center; justify-content: center; flex-direction: column; }
+        .drop-card { width: 230px; height: 320px; border-radius: 15px; border: 5px solid #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: cardIn 0.6s ease-out; color: #000; font-weight: bold; }
+        @keyframes cardIn { from { transform: scale(0) rotate(720deg); } to { transform: scale(1) rotate(0deg); } }
+        .screen { display: none; padding: 10px; animation: fadeIn 0.3s; }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .card { width: 68px; height: 92px; border-radius: 6px; color: #000; position: relative; text-align: center; font-weight: bold; font-size: 10px; flex-shrink: 0; padding-top: 5px; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
+        .card.bronze { background: #cd7f32; } .card.silver { background: #c0c0c0; } .card.gold { background: var(--gold); }
+        .card.diamond { background: var(--dia); box-shadow: 0 0 10px var(--dia); } .card.legend { background: var(--leg); color: #fff; box-shadow: 0 0 15px var(--leg); }
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: var(--panel); display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid #333; z-index: 100; }
+        .nav-btn { background: none; border: none; color: #8ab4d8; font-size: 10px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .nav-btn.active { color: var(--accent); }
+        .inventory { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 15px 0; }
+        .btn { background: var(--accent); color: white; border: none; padding: 14px; border-radius: 10px; font-weight: bold; width: 100%; margin-bottom: 10px; cursor: pointer; }
+        .club-item { background: var(--panel); padding: 12px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+<div id="drop-overlay">
+    <div id="drop-content"></div>
+    <button class="btn" onclick="document.getElementById('drop-overlay').style.display='none'" style="width:180px; margin-top:20px; background:white; color:black;">ЗАКРЫТЬ [X]</button>
+</div>
+
+<div class="header">
+    <div>🪙 <span id="coins">0</span></div>
+    <div>⭐ LVL <span id="lvl">1</span></div>
+    <div>⏳ СЕЗОН: <span id="season-timer">--</span></div>
+</div>
+
+<div id="screen-pitch" class="screen active">
+    <div class="pitch" id="pitch-grid">
+        <div class="slot" onclick="assign(0, 'FW')">FW</div><div class="slot" onclick="assign(1, 'FW')">FW</div><div class="slot" onclick="assign(2, 'FW')">FW</div>
+        <div class="slot" onclick="assign(3, 'MF')">MF</div><div class="slot" onclick="assign(4, 'MF')">MF</div><div class="slot" onclick="assign(5, 'MF')">MF</div>
+        <div class="slot" onclick="assign(6, 'DF')">DF</div><div class="slot" onclick="assign(7, 'DF')">DF</div><div class="slot" onclick="assign(8, 'DF')">DF</div><div class="slot" onclick="assign(9, 'DF')">DF</div>
+        <div class="slot gk-slot" onclick="assign(10, 'GK')">GK (GK)</div>
+    </div>
+    <div class="team-info">
+        <div class="info-box">МОЩНОСТЬ<b id="total-pwr">0</b></div>
+        <div class="info-box">СЫГРАННОСТЬ<b id="chem">0</b></div>
+        <div class="info-box">ИТОГ<b id="final-rtg">0</b></div>
+    </div>
+    <div class="inventory" id="inv"></div>
+</div>
+
+<div id="screen-shop" class="screen">
+    <button class="btn" onclick="claimFree()" id="btn-free">ФКАРТА (2Ч)</button>
+    <button class="btn" onclick="claimBonus()" style="background:var(--leg)">БОНУС (8Ч)</button>
+    <button class="btn" onclick="buyPack('legend', 250000)" style="background:var(--gold); color:black">LEGEND PACK (250k)</button>
+    <button class="btn" onclick="buyPack('diamond', 100000)">DIAMOND PACK (100k)</button>
+</div>
+
+<div id="screen-pass" class="screen">
+    <h2 style="color:var(--dia)">FOOT PASS: 30 УРОВНЕЙ</h2>
+    <div id="quest-list" style="text-align:left; background:var(--panel); padding:15px; border-radius:12px; margin-bottom:15px;"></div>
+    <div id="pass-scroll" style="height:220px; overflow-y:auto; background:rgba(0,0,0,0.3); padding:10px; border-radius:10px;"></div>
+</div>
+
+<div id="screen-clubs" class="screen">
+    <h2>ВЫБЕРИ КЛУБ</h2>
+    <div class="club-item"><span>🏴󠁧󠁢󠁥󠁮󠁧󠁿 MAN UNITED</span> <button onclick="joinClub('MAN UNITED')" style="width:100px">ВСТУПИТЬ</button></div>
+    <div class="club-item"><span>🏴󠁧󠁢󠁥󠁮󠁧󠁿 CHELSEA</span> <button onclick="joinClub('CHELSEA')" style="width:100px">ВСТУПИТЬ</button></div>
+    <div class="club-item"><span>🇪🇸 REAL MADRID</span> <button onclick="joinClub('REAL MADRID')" style="width:100px">ВСТУПИТЬ</button></div>
+    <div class="club-item"><span>🏴󠁧󠁢󠁥󠁮󠁧󠁿 MAN CITY</span> <button onclick="joinClub('MAN CITY')" style="width:100px">ВСТУПИТЬ</button></div>
+    <div class="club-item"><span>🇪🇸 BARCELONA</span> <button onclick="joinClub('BARCELONA')" style="width:100px">ВСТУПИТЬ</button></div>
+    <p id="my-club-display" style="margin-top:20px; color:var(--accent); font-weight:bold;"></p>
+</div>
+
+<div id="screen-match" class="screen">
+    <div style="background:var(--panel); padding:40px; border-radius:15px; text-align:center;">
+        <h1 id="m-score" style="font-size:48px">0 : 0</h1>
+        <div id="m-status" style="color:var(--dia)">Матч раз в час...</div>
+        <button class="btn" style="background:#2ecc71; margin-top:30px" onclick="startMatch()">ИГРАТЬ МАТЧ (1Ч)</button>
+    </div>
+</div>
+
+<div class="bottom-nav">
+    <div class="nav-btn active" onclick="tab('screen-pitch', this)">🏟️ ПОЛЕ</div>
+    <div class="nav-btn" onclick="tab('screen-shop', this)">🛒 МАГАЗИН</div>
+    <div class="nav-btn" onclick="tab('screen-pass', this)">🏆 PASS</div>
+    <div class="nav-btn" onclick="tab('screen-clubs', this)">🛡️ КЛУБЫ</div>
+    <div class="nav-btn" onclick="tab('screen-match', this)">⚽ МАТЧ</div>
+</div>
+
+<script>
+const CLUBS = ["MAN UNITED", "CHELSEA", "REAL MADRID", "MAN CITY", "BARCELONA", "LIVERPOOL", "BAYERN", "PSG", "ARSENAL"];
+const Surnames = ["Иванов", "Петров", "Смирнов", "Мбаппе", "Холанд", "Роналду", "Месси", "Беллингем", "Винисиус", "Салах", "Кейн", "Ямаль", "Палмер", "Куртуа", "Облак", "Модрич", "Мусиала", "Виртц", "Родри", "ван Дейк", "Алиссон", "Сафонов", "Трент", "Глушенков", "Пиняев"];
+
+const saved = localStorage.getItem('fc_ultra_2026_final_v6');
+let db = saved ? JSON.parse(saved) : {
+    coins: 15000, lvl: 1, players: [], squad: Array(11).fill(null),
+    lastFree: 0, lastBonus: 0, lastMatch: 0, openedToday: 0, club: null, first: true
+};
+
+if(db.first) {
+    const rusStart = ["Иванов", "Смирнов", "Петров", "Кузнецов", "Попов", "Васильев", "Соколов", "Михайлов", "Новиков", "Федоров"];
+    rusStart.forEach(n => db.players.push(genCard('bronze', 75, 78, n)));
+    db.players.push(genCard('bronze', 78, 80, "Акинфеев", 'GK'));
+    db.first = false; save();
+}
+
+function save() { localStorage.setItem('fc_ultra_2026_final_v6', JSON.stringify(db)); render(); }
+
+function genCard(rare, min, max, fixedName=null, fixedPos=null) {
+    let pos = fixedPos || (Math.random() < 0.12 ? 'GK' : ['DF','MF','FW'][Math.floor(Math.random()*3)]);
+    let name = fixedName || Surnames[Math.floor(Math.random()*Surnames.length)];
+    let rtg = Math.floor(Math.random()*(max-min+1))+min;
+    const stars = ["Мбаппе", "Холанд", "Беллингем", "Винисиус", "Кейн", "Салах", "Месси", "Роналду", "Куртуа", "Облак", "Родри"];
+    if(stars.includes(name)) rtg = Math.max(rtg, 92);
+    return { id: Date.now()+Math.random(), name, rtg, pos, club: CLUBS[Math.floor(Math.random()*CLUBS.length)], rare };
+}
+
+function showDrop(p) {
+    const ov = document.getElementById('drop-overlay');
+    const cont = document.getElementById('drop-content');
+    const cols = {gold: '#ffd700', diamond: '#00f2fe', legend: '#ff00ff', silver: '#c0c0c0', bronze: '#cd7f32'};
+    cont.innerHTML = `<div class="drop-card" style="background:${cols[p.rare]}">
+        <span style="font-size:55px">${p.rtg}</span><br>
+        <span style="font-size:24px">${p.name}</span><br>
+        <span style="font-size:14px">${p.pos} | ${p.club}</span>
+    </div>`;
+    ov.style.display = 'flex';
+}
+
+function claimFree() {
+    if(Date.now() - db.lastFree < 7200000) return;
+    let p = genCard('bronze', 75, 82);
+    db.players.push(p); showDrop(p);
+    db.lastFree = Date.now(); db.openedToday++;
+    checkPass(); save();
+}
+
+function claimBonus() {
+    if(Date.now() - db.lastBonus < 28800000) return;
+    let p = genCard('silver', 82, 88);
+    db.players.push(p); showDrop(p);
+    db.lastBonus = Date.now(); save();
+}
+
+function buyPack(type, price) {
+    if(db.coins < price) return alert("Мало монет!");
+    db.coins -= price;
+    let p = genCard(type === 'legend' ? 'legend' : 'diamond', 91, 95);
+    db.players.push(p); showDrop(p); save();
+}
+
+function startMatch() {
+    if(Date.now() - db.lastMatch < 3600000) return;
+    document.getElementById('m-status').innerText = "Матч в процессе (5с)...";
+    let t = 5;
+    let iv = setInterval(() => {
+        t--;
+        if(t <= 0) {
+            clearInterval(iv);
+            let my = parseInt(document.getElementById('final-rtg').innerText);
+            let ai = 800 + Math.floor(Math.random()*250);
+            let s1 = Math.floor(my/220 + Math.random()*2.5);
+            let s2 = Math.floor(ai/220 + Math.random()*2.2);
+            document.getElementById('m-score').innerText = s1 + " : " + s2;
+            if(s1 >= s2) { db.coins += 200; document.getElementById('m-status').innerText = "ПОБЕДА! +200 🪙"; }
+            else { document.getElementById('m-status').innerText = "ПРОИГРЫШ"; }
+            db.lastMatch = Date.now(); save();
+        }
+    }, 1000);
+}
+
+function checkPass() {
+    if(db.openedToday > 0 && db.openedToday % 2 === 0) {
+        db.lvl++;
+        if(db.lvl < 30) db.coins += 1000;
+        if(db.lvl === 30) for(let i=0; i<5; i++) db.players.push(genCard('diamond', 93, 95));
+    }
+}
+
+function joinClub(id) { db.club = id; save(); }
+function tab(id, b) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(n => n.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    b.classList.add('active');
+}
+
+function render() {
+    document.getElementById('coins').innerText = db.coins;
+    document.getElementById('lvl').innerText = db.lvl;
+    document.getElementById('my-club-display').innerText = db.club ? "ТВОЙ КЛУБ: " + db.club : "ВЫБЕРИ КЛУБ";
+
+    const startD = new Date("2026-02-01").getTime(); 
+    const cycle = 21 * 24 * 60 * 60 * 1000; // 3 недели
+    const left = Math.ceil((cycle - (Date.now() - startD) % cycle) / 86400000);
+    document.getElementById('season-timer').innerText = left + " ДН";
+
+    let pwr = 0, clubs = [];
+    db.squad.forEach((p, i) => {
+        const slot = document.getElementById('pitch-grid').children[i];
+        if(p) {
+            const cols = {gold: '#ffd700', diamond: '#00f2fe', legend: '#ff00ff', silver: '#c0c0c0', bronze: '#cd7f32'};
+            slot.innerHTML = `<div class="card" style="background:${cols[p.rare]}; width:100%; height:100%">${p.rtg}<br>${p.name}</div>`;
+            pwr += p.rtg; clubs.push(p.club);
+        } else {
+            slot.innerText = slot.getAttribute('onclick').match(/'([^']+)'/)[1];
+        }
+    });
+
+    const unique = [...new Set(clubs)].length;
+    let chem = clubs.length > 0 ? Math.max(110 - (unique * 10), 0) : 0;
+    if(chem > 100) chem = 100;
+    
+    document.getElementById('total-pwr').innerText = pwr;
+    document.getElementById('chem').innerText = chem;
+    document.getElementById('final-rtg').innerText = pwr + chem;
+
+    document.getElementById('inv').innerHTML = db.players.map(p => {
+        const cols = {gold: '#ffd700', diamond: '#00f2fe', legend: '#ff00ff', silver: '#c0c0c0', bronze: '#cd7f32'};
+        return `<div class="card" style="background:${cols[p.rare]}" onclick="sel(${p.id})">${p.rtg}<br>${p.name}</div>`;
+    }).join('');
+
+    let qH = "";
+    for(let i=1; i<=4; i++) qH += `<div style="margin-bottom:8px; color:${db.openedToday>=i?'#2ecc71':'#555'}">Задание ${i}: Открыть фкарту ${db.openedToday>=i?'✅':'❌'}</div>`;
+    document.getElementById('quest-list').innerHTML = qH;
+
+    let passH = "";
+    for(let i=1; i<=30; i++) passH += `<div style="color:${db.lvl>=i?'#2ecc71':'#444'}; border-bottom:1px solid #222; padding:5px; font-size:12px;">Уровень ${i}: ${i===30?'ТОП ПАК':'1000 🪙'}</div>`;
+    document.getElementById('pass-scroll').innerHTML = passH;
+}
+
+function sel(id) { 
+    window.sid = id;
+    const p = db.players.find(x => x.id === id);
+    alert("Выбран " + p.name + " (" + p.pos + ")");
+}
+
+function assign(idx, pos) {
+    if(!window.sid) return;
+    const pIdx = db.players.findIndex(x => x.id === window.sid);
+    const p = db.players[pIdx];
+    if(p.pos !== pos) return alert("Не та позиция!");
+    if(db.squad[idx]) db.players.push(db.squad[idx]);
+    db.squad[idx] = p;
+    db.players.splice(pIdx, 1);
+    window.sid = null;
+    save();
+}
+
+setInterval(render, 5000);
+render();
+</script>
+</body>
+</html>
